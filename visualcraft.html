@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VisualCraft — AI 資訊圖表產生器</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink:#111; --ink2:#444; --ink3:#888;
+  --line:#e5e5e5; --line2:#f0f0f0;
+  --bg:#fafaf8; --white:#fff;
+  --green:#16a34a; --red:#dc2626; --blue:#2563eb;
+  --r:10px;
+}
+body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; line-height:1.6; }
+::-webkit-scrollbar { width:4px; height:4px; }
+::-webkit-scrollbar-thumb { background:var(--line); border-radius:2px; }
+
+nav {
+  position:sticky; top:0; z-index:50;
+  background:rgba(250,250,248,0.92); backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  padding:0 32px; height:56px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+.nav-brand { display:flex; align-items:center; gap:10px; font-weight:600; font-size:15px; letter-spacing:-0.3px; }
+.nav-dot { width:8px; height:8px; border-radius:50%; background:var(--ink); }
+.nav-tag { font-size:11px; color:var(--ink3); border:1px solid var(--line); padding:2px 8px; border-radius:20px; }
+
+.workspace {
+  max-width:1200px; margin:0 auto; padding:32px 24px;
+  display:grid; grid-template-columns:380px 1fr; gap:24px;
+}
+
+.panel { background:var(--white); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; display:flex; flex-direction:column; position:sticky; top:80px; height:fit-content; }
+.panel-hd { padding:20px 22px 16px; border-bottom:1px solid var(--line2); }
+.panel-title { font-family:'DM Serif Display',serif; font-size:18px; letter-spacing:-0.3px; margin-bottom:4px; }
+.panel-sub { font-size:12px; color:var(--ink3); }
+.panel-body { padding:20px 22px; display:flex; flex-direction:column; gap:18px; }
+
+.field { display:flex; flex-direction:column; gap:6px; }
+.label { font-size:11px; font-weight:500; letter-spacing:0.5px; text-transform:uppercase; color:var(--ink3); }
+input[type="text"], input[type="password"], textarea {
+  width:100%; font-family:'DM Sans',sans-serif; font-size:13px;
+  color:var(--ink); background:var(--bg);
+  border:1px solid var(--line); border-radius:7px;
+  padding:9px 12px; outline:none; transition:border-color 0.15s; resize:none;
+}
+input:focus, textarea:focus { border-color:var(--ink); }
+input::placeholder, textarea::placeholder { color:var(--ink3); }
+
+.style-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+.style-btn {
+  aspect-ratio:1; border:1.5px solid var(--line); border-radius:8px;
+  cursor:pointer; font-size:10px; font-family:'DM Sans',sans-serif;
+  color:var(--ink3); background:var(--white);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; transition:all 0.15s; padding:4px; text-align:center; line-height:1.2;
+}
+.style-btn:hover { border-color:var(--ink); color:var(--ink); }
+.style-btn.active { border-color:var(--ink); background:var(--ink); color:var(--white); }
+.style-swatch { width:20px; height:12px; border-radius:3px; border:1px solid rgba(0,0,0,0.08); }
+
+.gen-btn {
+  width:100%; padding:12px; background:var(--ink); color:var(--white);
+  border:none; border-radius:8px; font-family:'DM Sans',sans-serif;
+  font-size:14px; font-weight:500; cursor:pointer; transition:all 0.18s;
+  display:flex; align-items:center; justify-content:center; gap:8px; letter-spacing:-0.2px;
+}
+.gen-btn:hover { background:#333; transform:translateY(-1px); }
+.gen-btn:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+.gen-spinner { width:14px; height:14px; border:2px solid rgba(255,255,255,0.3); border-top-color:#fff; border-radius:50%; animation:spin 0.7s linear infinite; display:none; }
+.gen-btn.loading .gen-spinner { display:block; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.divider { height:1px; background:var(--line2); }
+.err-box { background:#fef2f2; border:1px solid #fecaca; border-radius:7px; padding:10px 12px; font-size:12px; color:var(--red); display:none; }
+
+.preview-area { display:flex; flex-direction:column; gap:16px; }
+.preview-toolbar {
+  background:var(--white); border:1px solid var(--line); border-radius:var(--r);
+  padding:12px 16px; display:flex; align-items:center; justify-content:space-between;
+}
+.toolbar-left { display:flex; align-items:center; gap:10px; }
+.toolbar-title { font-size:13px; font-weight:500; }
+.status-pill { font-size:11px; padding:3px 9px; border-radius:20px; font-weight:500; }
+.status-pill.waiting { background:var(--line2); color:var(--ink3); }
+.status-pill.live { background:#dcfce7; color:var(--green); }
+.status-pill.running { background:#eff6ff; color:var(--blue); }
+.toolbar-right { display:flex; gap:8px; }
+.tool-btn {
+  display:flex; align-items:center; gap:5px; padding:6px 12px;
+  background:var(--white); border:1px solid var(--line); border-radius:7px;
+  font-family:'DM Sans',sans-serif; font-size:12px; color:var(--ink2);
+  cursor:pointer; transition:all 0.15s;
+}
+.tool-btn:hover { border-color:var(--ink); color:var(--ink); }
+
+.preview-frame {
+  background:var(--white); border:1px solid var(--line); border-radius:var(--r);
+  overflow:hidden; min-height:600px; display:flex; align-items:center; justify-content:center;
+  position:relative;
+}
+.empty-state { text-align:center; padding:60px 40px; }
+.empty-icon { width:56px; height:56px; border:1.5px solid var(--line); border-radius:14px; display:flex; align-items:center; justify-content:center; margin:0 auto 20px; font-size:22px; }
+.empty-title { font-family:'DM Serif Display',serif; font-size:20px; margin-bottom:8px; }
+.empty-desc { font-size:13px; color:var(--ink3); max-width:280px; margin:0 auto; }
+.steps { margin-top:28px; display:flex; flex-direction:column; gap:10px; text-align:left; max-width:260px; margin-left:auto; margin-right:auto; }
+.step { display:flex; align-items:flex-start; gap:10px; font-size:12px; color:var(--ink3); }
+.step-n { width:20px; height:20px; border:1px solid var(--line); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:500; color:var(--ink2); flex-shrink:0; margin-top:1px; }
+
+.gen-overlay { position:absolute; inset:0; background:rgba(255,255,255,0.92); backdrop-filter:blur(4px); display:none; flex-direction:column; align-items:center; justify-content:center; gap:16px; }
+.gen-overlay.show { display:flex; }
+.gen-ring { width:40px; height:40px; border:2.5px solid var(--line); border-top-color:var(--ink); border-radius:50%; animation:spin 0.8s linear infinite; }
+.gen-txt { font-size:13px; color:var(--ink2); font-weight:500; }
+
+#result-iframe { width:100%; border:none; min-height:600px; display:none; }
+#code-view { width:100%; background:#1a1a1a; padding:20px; display:none; overflow:auto; max-height:600px; }
+#code-view pre { font-family:'Courier New',monospace; font-size:11px; color:#a8b4c4; line-height:1.7; white-space:pre-wrap; word-break:break-all; }
+
+.history-box { background:var(--white); border:1px solid var(--line); border-radius:var(--r); overflow:hidden; }
+.history-hd { padding:14px 18px; border-bottom:1px solid var(--line2); display:flex; align-items:center; justify-content:space-between; }
+.history-hd-title { font-size:13px; font-weight:500; }
+.history-cnt { font-size:11px; color:var(--ink3); background:var(--line2); padding:2px 8px; border-radius:20px; }
+.history-list { max-height:200px; overflow-y:auto; }
+.h-item { padding:10px 18px; border-bottom:1px solid var(--line2); cursor:pointer; transition:background 0.12s; display:flex; align-items:center; justify-content:space-between; }
+.h-item:last-child { border-bottom:none; }
+.h-item:hover { background:var(--bg); }
+.h-item-name { font-size:12px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
+.h-item-time { font-size:11px; color:var(--ink3); }
+.h-empty { padding:24px 18px; font-size:12px; color:var(--ink3); text-align:center; }
+
+footer { text-align:center; padding:24px; font-size:11px; color:var(--ink3); border-top:1px solid var(--line2); margin-top:8px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    <div class="nav-dot"></div>
+    VisualCraft
+    <span class="nav-tag">AI 資訊圖表產生器</span>
+  </div>
+  <div style="font-size:11px;color:var(--ink3)">Powered by Gemini 2.5 Flash</div>
+</nav>
+
+<div class="workspace">
+
+  <div>
+    <div class="panel">
+      <div class="panel-hd">
+        <div class="panel-title">建立圖表</div>
+        <div class="panel-sub">填寫以下資訊，AI 將自動生成精美的資訊圖表</div>
+      </div>
+      <div class="panel-body">
+
+        <div class="field">
+          <label class="label">Gemini API Key</label>
+          <input type="password" id="api-key" placeholder="AIza...">
+          <div style="font-size:10px;color:var(--ink3);margin-top:2px">Key 僅存於您的瀏覽器，不會上傳至任何伺服器</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label class="label">目標對象</label>
+          <input type="text" id="inp-aud" placeholder="例：高階主管、業務團隊、一般大眾...">
+        </div>
+
+        <div class="field">
+          <label class="label">使用情境</label>
+          <textarea id="inp-ctx" rows="2" placeholder="例：Q1業績檢討會議，呈現各產品線達成率..."></textarea>
+        </div>
+
+        <div class="field">
+          <label class="label">原始數據</label>
+          <textarea id="inp-data" rows="7" placeholder="請貼上您的數據，支援 CSV、純文字表格或任何結構化資料&#10;&#10;例：&#10;產品A, 523萬, +12%&#10;產品B, 287萬, -4%&#10;產品C, 198萬, +1%"></textarea>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="field">
+          <label class="label">圖表風格</label>
+          <div class="style-grid" id="style-grid"></div>
+        </div>
+
+        <div class="err-box" id="err-box"></div>
+
+        <button class="gen-btn" id="gen-btn">
+          <div class="gen-spinner"></div>
+          <span id="gen-lbl">生成資訊圖表</span>
+        </button>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="preview-area">
+
+    <div class="preview-toolbar">
+      <div class="toolbar-left">
+        <div class="toolbar-title">成果預覽</div>
+        <div class="status-pill waiting" id="status-pill">等待生成</div>
+      </div>
+      <div class="toolbar-right">
+        <button class="tool-btn" id="btn-code" style="display:none">代碼</button>
+        <button class="tool-btn" id="btn-dl" style="display:none">↓ 下載 HTML</button>
+      </div>
+    </div>
+
+    <div class="preview-frame" id="preview-frame">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">◈</div>
+        <div class="empty-title">等待生成</div>
+        <div class="empty-desc">填寫左側資訊後點擊「生成資訊圖表」，AI 將為您設計一張精美的視覺化圖表。</div>
+        <div class="steps">
+          <div class="step"><div class="step-n">1</div><span>貼上您的 Gemini API Key</span></div>
+          <div class="step"><div class="step-n">2</div><span>填寫目標對象與使用情境</span></div>
+          <div class="step"><div class="step-n">3</div><span>貼上原始數據（CSV 或純文字）</span></div>
+          <div class="step"><div class="step-n">4</div><span>選擇視覺風格後點擊生成</span></div>
+        </div>
+      </div>
+      <iframe id="result-iframe" sandbox="allow-scripts"></iframe>
+      <div id="code-view"><pre id="code-txt"></pre></div>
+      <div class="gen-overlay" id="gen-overlay">
+        <div class="gen-ring"></div>
+        <div class="gen-txt">AI 正在設計您的圖表...</div>
+      </div>
+    </div>
+
+    <div class="history-box">
+      <div class="history-hd">
+        <div class="history-hd-title">生成紀錄</div>
+        <div class="history-cnt" id="h-cnt">0 筆</div>
+      </div>
+      <div class="history-list" id="h-list">
+        <div class="h-empty">尚無生成紀錄</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>VisualCraft &nbsp;·&nbsp; Gemini 2.5 Flash &nbsp;·&nbsp; 資料僅在您的瀏覽器中處理，完全免費</footer>
+
+<script>
+var STYLES = [
+  {id:'s1',name:'企業專業',c1:'#0f172a',c2:'#38bdf8',p:'商務專業風格，深海軍藍為底搭配淺藍色。俐落表格式排版，強調數字精準性，適合財報與季報簡報。'},
+  {id:'s2',name:'極簡白底',c1:'#ffffff',c2:'#111111',p:'極度克制的極簡主義。大量留白，純黑字體，無裝飾元素。Typography主導，類似Apple年報的乾淨設計語彙。'},
+  {id:'s3',name:'暗黑科技',c1:'#0a0a0a',c2:'#22d3ee',p:'深黑底搭配青藍色。等寬字體標注數字，細格線輔助視覺，適合工程、系統架構、資安等技術數據展示。'},
+  {id:'s4',name:'自然永續',c1:'#f0fdf4',c2:'#16a34a',p:'生態綠色系搭配米色。有機圓角設計，給人自然永續感。適合ESG報告、環境數據、健康相關內容。'},
+  {id:'s5',name:'活潑教育',c1:'#fef9c3',c2:'#f59e0b',p:'高彩度圓角設計，黃橘藍跳色搭配。大圖示大標題，易讀性優先。適合學生報告、大眾宣導、教育培訓。'},
+  {id:'s6',name:'粉彩柔和',c1:'#fdf2f8',c2:'#ec4899',p:'低飽和度粉色與馬卡龍色系。溫柔無壓力，高親和力。適合消費者洞察、HR報告、健康照護、品牌報告。'},
+  {id:'s7',name:'復古報紙',c1:'#fdf6e3',c2:'#78350f',p:'羊皮紙色背景，深咖啡色字體。仿報章雜誌分欄排版，Serif字體，帶有經典敘事感與歷史厚度。'},
+  {id:'s8',name:'學術研究',c1:'#f8fafc',c2:'#1e40af',p:'學術期刊風格。深藍色標題，Serif字體，傳統嚴謹的圖表排版。高文字密度，精確的數據標注。'},
+  {id:'s9',name:'霓虹未來',c1:'#0d0221',c2:'#a855f7',p:'深紫黑底，螢光紫與螢光綠高對比配色。發光邊框效果，充滿未來感。適合科技發布、遊戲數據展示。'},
+  {id:'s10',name:'敘事洞察',c1:'#eff6ff',c2:'#4f46e5',p:'強調文字與數據的敘事關聯。大標題引導閱讀動線，插圖式圖表搭配質化洞察。適合顧問報告、策略簡報。'}
+];
+
+var state = { sel:'s1', html:'', codeMode:false, history:[] };
+
+function g(id) { return document.getElementById(id); }
+
+function renderStyles() {
+  var grid = g('style-grid');
+  var html = '';
+  for (var i = 0; i < STYLES.length; i++) {
+    var s = STYLES[i];
+    html += '<button class="style-btn' + (s.id===state.sel?' active':'') + '" data-sid="' + s.id + '">' +
+      '<div class="style-swatch" style="background:linear-gradient(90deg,' + s.c1 + ' 50%,' + s.c2 + ' 50%)"></div>' +
+      s.name + '</button>';
+  }
+  grid.innerHTML = html;
+  var btns = grid.getElementsByClassName('style-btn');
+  for (var j = 0; j < btns.length; j++) {
+    btns[j].addEventListener('click', function() {
+      state.sel = this.getAttribute('data-sid');
+      var all = g('style-grid').getElementsByClassName('style-btn');
+      for (var k = 0; k < all.length; k++) {
+        all[k].className = 'style-btn' + (all[k]===this?' active':'');
+      }
+    });
+  }
+}
+
+function showErr(msg) { var e=g('err-box'); e.textContent=msg; e.style.display='block'; }
+function hideErr() { g('err-box').style.display='none'; }
+
+function setGenerating(val) {
+  var btn = g('gen-btn');
+  btn.disabled = val;
+  g('gen-lbl').textContent = val ? 'AI 生成中...' : '生成資訊圖表';
+  btn.classList.toggle('loading', val);
+  g('gen-overlay').className = 'gen-overlay' + (val?' show':'');
+  if (val) {
+    var p = g('status-pill'); p.className='status-pill running'; p.textContent='生成中';
+  }
+}
+
+function showResult(html) {
+  state.html = html; state.codeMode = false;
+  g('empty-state').style.display = 'none';
+  g('code-view').style.display = 'none';
+  var iframe = g('result-iframe');
+  iframe.srcdoc = html; iframe.style.display = 'block';
+  g('code-txt').textContent = html;
+  var p = g('status-pill'); p.className='status-pill live'; p.textContent='已生成';
+  g('btn-code').style.display = 'flex';
+  g('btn-dl').style.display = 'flex';
+}
+
+function renderHistory() {
+  g('h-cnt').textContent = state.history.length + ' 筆';
+  var list = g('h-list');
+  if (!state.history.length) { list.innerHTML='<div class="h-empty">尚無生成紀錄</div>'; return; }
+  var html = '';
+  for (var i = 0; i < state.history.length; i++) {
+    html += '<div class="h-item" data-idx="' + i + '">' +
+      '<div class="h-item-name">' + state.history[i].name + '</div>' +
+      '<div class="h-item-time">' + state.history[i].time + '</div></div>';
+  }
+  list.innerHTML = html;
+  var items = list.getElementsByClassName('h-item');
+  for (var j = 0; j < items.length; j++) {
+    items[j].addEventListener('click', function() {
+      showResult(state.history[parseInt(this.getAttribute('data-idx'))].html);
+    });
+  }
+}
+
+function generate() {
+  hideErr();
+  var key = g('api-key').value.trim();
+  var aud = g('inp-aud').value.trim();
+  var ctx = g('inp-ctx').value.trim();
+  var data = g('inp-data').value.trim();
+  if (!key)  { showErr('請填寫 Gemini API Key'); return; }
+  if (!aud)  { showErr('請填寫目標對象'); return; }
+  if (!ctx)  { showErr('請填寫使用情境'); return; }
+  if (!data) { showErr('請貼上原始數據'); return; }
+
+  var style = null;
+  for (var i = 0; i < STYLES.length; i++) { if (STYLES[i].id===state.sel) { style=STYLES[i]; break; } }
+
+  setGenerating(true);
+
+  var sys = '你是一位世界級的資料視覺化設計師，專精於製作精緻、資訊密度高的單頁HTML資訊圖表。\n\n【技術規範】\n1. 只回傳純HTML，直接以<!DOCTYPE html>開頭，禁止用Markdown符號包裝。\n2. 使用Tailwind CSS（CDN: https://cdn.tailwindcss.com）。\n3. 使用Font Awesome（CDN: https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css）。\n4. 圖表用純CSS/HTML實現（flex比例條、grid佈局）；圓餅圖與折線圖用內嵌SVG繪製。\n5. 版面固定寬度1280px，高度自適應。\n6. 必須包含：①大標題 ②核心KPI卡片 ③至少一個圖表 ④關鍵洞察 ⑤頁腳。\n7. 所有文字使用繁體中文。\n8. 數字不可捏造，嚴格依照提供的數據。\n\n【設計風格】\n' + style.p;
+
+  var usr = '目標受眾：' + aud + '\n使用情境：' + ctx + '\n原始數據：\n' + data + '\n\n請直接輸出HTML代碼：';
+
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + key);
+  xhr.setRequestHeader('Content-Type', 'application/json');
+  xhr.onload = function() {
+    setGenerating(false);
+    try {
+      var res = JSON.parse(xhr.responseText);
+      if (xhr.status !== 200) {
+        showErr('API 錯誤：' + ((res.error&&res.error.message) ? res.error.message : 'HTTP '+xhr.status));
+        return;
+      }
+      var html = res.candidates[0].content.parts[0].text || '';
+      html = html.replace(/^```html\s*/i,'').replace(/^```\s*/i,'').replace(/\s*```$/,'').trim();
+      if (!html || html.indexOf('<!DOCTYPE')===-1) { showErr('模型回傳格式異常，請重試'); return; }
+      var name = aud + ' · ' + ctx.slice(0,18);
+      showResult(html);
+      state.history.unshift({ name:name, html:html, time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}) });
+      if (state.history.length > 10) state.history.pop();
+      renderHistory();
+    } catch(e) { showErr('解析失敗：' + e.message); }
+  };
+  xhr.onerror = function() { setGenerating(false); showErr('網路錯誤，請確認連線後重試'); };
+  xhr.send(JSON.stringify({
+    contents:[{parts:[{text:usr}]}],
+    systemInstruction:{parts:[{text:sys}]},
+    generationConfig:{temperature:0.2,maxOutputTokens:8192}
+  }));
+}
+
+window.onload = function() {
+  renderStyles();
+  renderHistory();
+
+  g('gen-btn').addEventListener('click', generate);
+
+  g('btn-dl').addEventListener('click', function() {
+    if (!state.html) return;
+    var blob = new Blob([state.html], {type:'text/html'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href=url; a.download='infographic_'+new Date().toISOString().slice(0,10)+'.html'; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  g('btn-code').addEventListener('click', function() {
+    state.codeMode = !state.codeMode;
+    g('result-iframe').style.display = state.codeMode ? 'none' : 'block';
+    g('code-view').style.display = state.codeMode ? 'block' : 'none';
+    this.textContent = state.codeMode ? '預覽' : '代碼';
+  });
+
+  var saved = sessionStorage.getItem('vc_key');
+  if (saved) g('api-key').value = saved;
+  g('api-key').addEventListener('input', function() { sessionStorage.setItem('vc_key', this.value); });
+};
+</script>
+</body>
+</html>
