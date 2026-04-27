@@ -346,7 +346,7 @@ function generate() {
 
   setGenerating(true);
 
-  var sys = '你是一位世界級的資料視覺化設計師，專精於製作精緻、資訊密度高的單頁HTML資訊圖表。\n\n【技術規範】\n1. 只回傳純HTML，直接以<!DOCTYPE html>開頭，禁止用Markdown符號包裝。\n2. 使用Tailwind CSS（CDN: https://cdn.tailwindcss.com）。\n3. 使用Font Awesome（CDN: https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css）。\n4. 圖表用純CSS/HTML實現（flex比例條、grid佈局）；圓餅圖與折線圖用內嵌SVG繪製。\n5. 版面固定寬度1280px，高度自適應。\n6. 必須包含：①大標題 ②核心KPI卡片 ③至少一個圖表 ④關鍵洞察 ⑤頁腳。\n7. 所有文字使用繁體中文。\n8. 數字不可捏造，嚴格依照提供的數據。\n\n【設計風格】\n' + style.p;
+  var sys = '你是一位世界頂尖的資訊設計師與資料視覺化藝術家，作品曾刊登於 Behance、Dribbble 設計首頁。你的資訊圖表以「令人驚艷的視覺衝擊力」著稱，絕不生產陽春或普通的設計。\n\n【強制技術規範】\n1. 只回傳純HTML，直接以<!DOCTYPE html>開頭，絕對禁止Markdown符號包裝。\n2. 使用Tailwind CSS（CDN: https://cdn.tailwindcss.com）。\n3. 使用Font Awesome 6（CDN: https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css）。\n4. 使用 Google Fonts 引入精選字體（至少一種display字體+一種body字體）。\n5. 圖表用純CSS/HTML+SVG實現，禁止使用外部圖表library。\n6. 版面寬度1280px，高度自適應，可捲動。\n\n【強制設計品質標準 - 這是最重要的部分】\n你必須創造一個「可以直接放進設計師作品集」的視覺作品，具體要求：\n- 版面：非對稱佈局，打破單調的上下排列，使用複雜的grid分割（如左側1/3+右側2/3，或上方通欄+下方三欄）\n- 色彩：嚴格遵循風格配色，主色+輔色+強調色，有深淺層次變化，絕不使用灰底白字的單調設計\n- 卡片：每個數據卡片都要有獨特的視覺處理（漸層背景、大數字、圖示、趨勢箭頭、背景裝飾圓形/線條）\n- 圖表：至少2種不同類型的圖表，要有動態感（漸層填充的bar chart、帶數據標籤的donut chart）\n- 細節：加入微妙的背景紋理或幾何裝飾、分隔線要有設計感、數字要大而醒目\n- 排版：標題要大（至少3rem）、副標題有特殊處理（如底線、色塊背景、特殊字重）\n- 整體：頁面要有「視覺呼吸感」，避免資訊堆砌，重要數字要特別突出\n\n【嚴禁】\n- 白底+灰色文字的無聊設計\n- 簡單的上下堆疊排版\n- 沒有圖示的純文字卡片\n- 沒有顏色層次的單色設計\n- 看起來像Word報告的排版\n\n【所有文字使用繁體中文，數字嚴格依照提供數據，不可捏造】\n\n【設計風格要求（最高優先級）】\n' + style.p;
 
   var usr = '目標受眾：' + aud + '\n使用情境：' + ctx + '\n原始數據：\n' + data + '\n\n請直接輸出HTML代碼：';
 
